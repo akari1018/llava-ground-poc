@@ -1,0 +1,33 @@
+```
+# Test inference
+python -c "
+from llava_ground_minimal import load_llava_ground_model
+from PIL import Image
+import torch
+import requests
+from io import BytesIO
+
+# Load model
+model, processor = load_llava_ground_model('./llava_ground_adapter')
+
+# Create test image (or load one)
+img_url = 'http://images.cocodataset.org/val2017/000000039769.jpg'
+response = requests.get(img_url)
+img = Image.open(BytesIO(response.content)).convert('RGB')
+
+# Test with region
+# Use LLaVA prompt format
+prompt = 'USER: <image>\nWhat is in the region [0.2, 0.3, 0.6, 0.7]?\nASSISTANT:'
+
+inputs = processor(images=img, text=prompt, return_tensors='pt')
+inputs = {k: v.to('cuda') for k, v in inputs.items()}
+region_boxes = torch.tensor([[[0.2, 0.3, 0.6, 0.7]]], device='cuda')
+
+print('Generating...')
+with torch.no_grad():
+    outputs = model.generate(**inputs, region_boxes=region_boxes, max_new_tokens=50)
+
+response = processor.decode(outputs[0], skip_special_tokens=True).split('ASSISTANT:')[-1].strip()
+print(f'Response: {response}')
+"
+```

@@ -1,0 +1,30 @@
+python -c "
+from llava_ground_minimal import load_llava_ground_model
+from PIL import Image
+import torch
+import requests
+from io import BytesIO
+
+model, processor = load_llava_ground_model('./llava_ground_adapter')
+img_url = 'http://images.cocodataset.org/val2017/000000039769.jpg'
+response = requests.get(img_url)
+image = Image.open(BytesIO(response.content)).convert('RGB')
+
+# Prompt asking about the LEFT cat
+prompt = 'USER: <image>\nDescribe precisely what is in the region [0.1, 0.2, 0.5, 0.8].\nASSISTANT:'
+
+text_inputs = processor.tokenizer(prompt, return_tensors='pt')
+image_inputs = processor.image_processor(image, return_tensors='pt')
+region_boxes = torch.tensor([[[0.1, 0.2, 0.5, 0.8]]], dtype=torch.float32).to('cuda')
+
+print('Generating...')
+with torch.no_grad():
+    output_ids = model.generate(
+        input_ids=text_inputs.input_ids.to('cuda'),
+        pixel_values=image_inputs.pixel_values.to('cuda').half(),
+        region_boxes=region_boxes,
+        max_new_tokens=50,
+        do_sample=False
+    )
+print('OUTPUT:', processor.decode(output_ids[0], skip_special_tokens=True).split('ASSISTANT:')[-1].strip())
+"

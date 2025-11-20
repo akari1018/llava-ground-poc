@@ -1,0 +1,9 @@
+python -c "
+from train_llava_ground import GroundingDataset
+from transformers import AutoProcessor
+
+# Use HF path
+processor = AutoProcessor.from_pretrained('llava-hf/llava-1.5-7b-hf')
+ds = GroundingDataset('data/train_grounding_1k.json', 'data/coco/val2014', processor)
+print(f'Dataset ready: {len(ds)} samples')
+"
